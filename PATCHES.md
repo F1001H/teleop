@@ -1,5 +1,11 @@
 # Custom Quest 3 controller-reader APK (patched fork)
 
+> **Note for users of this repository:** this document was written inside the original lab setup. It mentions
+> `quest_teleop_driver.py` and `launch_teleop.sh`, which are robot-specific scripts that are **not** part of this
+> repository. The *Deploying* and *Python-side fix* steps below are already taken care of when you install from
+> this repository with `pip install .` (see [README.md](README.md)); they only matter if you rebuild the app or
+> install `oculus_reader` from another source.
+
 This directory is a source snapshot of a patched fork of
 [`jborbik/oculus_reader`](https://github.com/jborbik/oculus_reader) (the original author's actively-maintained
 Quest 3 / modern OpenXR fork of `rail-berkeley/oculus_reader`), used to build the on-headset app that

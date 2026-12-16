@@ -1,126 +1,121 @@
-# oculus_reader
+# Quest 3 teleop controller reader
 
-This is the active maintenance fork of the RAIL lab's oculus_reader. This version adds support for Quest 3 and updated OpenXR SDKs.
+Reads the pose and buttons of both Meta Quest 3 controllers on a PC, for robot teleoperation.
+It has two parts: a small app that runs on the headset, and a Python package (`oculus_reader`) that
+reads the app's output over USB via adb.
 
-## ⚠️ Project Status: Quest 3 Support (Beta)
+This is a patched fork of [`jborbik/oculus_reader`](https://github.com/jborbik/oculus_reader)
+(itself a fork of `rail-berkeley/oculus_reader`). The main change: controller poses are reported in a
+fixed reference space instead of relative to the headset, which removes the drift of the stock app and
+the need for per-session calibration. Details are in [PATCHES.md](PATCHES.md).
 
-**Active Development:** I am the original creator of `oculus_reader`. I have launched this fork to provide support for the **Meta Quest 3** and modern OpenXR standards.
+## What is in this repository
 
-**Hardware Pledge:** Development for Quest 3 is currently ongoing. I am seeking a hardware pledge for integration testing to ensure a stable release.
+| Path | Content |
+|---|---|
+| `oculus_reader/APK/teleop-debug.apk` | The built headset app (package `com.rail.oculus.teleop`), ready to install |
+| `oculus_reader/` | The Python reader |
+| `app/` | Source of the headset app, only needed to rebuild it |
+| `PATCHES.md` | What was changed, how to rebuild the app, known quirks |
+| `README_UPSTREAM.md` | The original upstream readme |
 
-**Support the Development:**
-* **GitHub Sponsors:** [Click here to sponsor](https://github.com/sponsors/jborbik)
-*   **PayPal (EUR):** [paypal.me/JBOrbik](https://paypal.me/JBOrbik)
-*   **PayPal (USD):** [paypal.me/JedrzejOrbik](https://paypal.me/JedrzejOrbik)
+The APK is a normal file in this repository. Git LFS is not needed.
 
-Until the hardware is secured, please create issues if the software does not behave on-par with the original implementation from [rail-berkeley/oculus_reader](https://github.com/rail-berkeley/oculus_reader).
+## Requirements
 
--------------------
+- Meta Quest 3
+- A PC with Python 3.8 or newer and adb (`sudo apt install android-tools-adb` on Ubuntu)
+- A USB cable between headset and PC
 
-# Original README from [rail-berkeley/oculus_reader](https://github.com/rail-berkeley/oculus_reader):
-This repository provides the tool to read the position and pressed button from the Oculus Quest device.
+## Installation
 
-Oculus reader consits of two elements: python script which receives the readings from the APK and the APK itself. Currently the pose of the controllers and pressed buttons are transfered from the APK. This behavior can be extended using provided APK [source code](app).
+### 1. Enable developer mode on the headset (once)
 
-## Clone the repository
+1. Register as a developer at <https://developer.oculus.com/manage/organizations/create/> with the
+   account the headset is logged in to.
+2. In the Meta Horizon phone app: *Menu → Devices → (your headset) → Headset settings → Developer mode*, switch it on.
+3. Connect the headset by USB and put it on. Accept the *Allow USB debugging* prompt and tick
+   *Always allow from this computer*.
+4. Check on the PC that the headset is listed as `device` (not `unauthorized`):
 
-To pull the APK correctly, Git LFS has to be configured before cloning the repository. The installation is described here https://git-lfs.github.com. On Ubuntu follow these steps:
+   ```bash
+   adb devices
+   ```
+
+### 2. Remove the stock app, if present
+
+If another `oculus_reader` build was installed on this headset before, remove it first. It uses the
+same package name but a different signing key, so installing over it fails.
 
 ```bash
-curl -s https://packagecloud.io/install/repositories/github/git-lfs/script.deb.sh | sudo bash
-sudo apt-get install git-lfs
-git lfs install # has to be run only once on a single user account
+adb uninstall com.rail.oculus.teleop
 ```
 
-Now you can clone this repository either with HTTPS or SSH.
-
-If you decide to use the HTTPS protocol, you can reduce the number of authentification prompts when pushing/pulling caused by Git LFS with:
+### 3. Install the Python package
 
 ```bash
-git config lfs.https://github.com/jborbik/oculus_reader.git/info/lfs.locksverify false
+git clone https://github.com/F1001H/teleop.git
+cd teleop
+pip install .
 ```
 
-This command has to be run from the repository workspace.
+This installs `oculus_reader` together with the APK.
 
-## Setup of the ADB
+### 4. Install the app on the headset
 
-[ADB](https://developer.android.com/studio/command-line/adb) is required for the communication between Oculus Quest and the python reader script.
+Either let the reader do it (it installs the app automatically the first time `OculusReader()` is
+created), or install it by hand:
 
-To install ADB on Ubuntu run:
-
+```bash
+adb install -r oculus_reader/APK/teleop-debug.apk
 ```
-sudo apt install android-tools-adb
+
+### 5. Test
+
+With the headset connected and the controllers switched on:
+
+```bash
+python - <<'PY'
+import time
+from oculus_reader.reader import OculusReader
+
+reader = OculusReader()
+time.sleep(2)
+for _ in range(10):
+    transforms, buttons = reader.get_transformations_and_buttons()
+    print(transforms.get("r"), buttons)
+    time.sleep(0.5)
+PY
 ```
 
-On other systems follow the steps from the 'app' folder.
+You should see a 4x4 matrix for the right controller that changes when you move it, and the button
+states. The headset has to be awake: keep it on your head, or cover the proximity sensor between the lenses.
 
-### Set up of a new Oculus Quest device
+## Using the output
 
-[!WARNING]
-This section needs to be updated.
+`get_transformations_and_buttons()` returns
 
-1. Determine your Oculus Quest account name:
-If you haven’t used Oculus Quest before, start it and follow the steps to create your profile and get yourself started. Otherwise follow these steps to find out your username:
-    1. Go to: [https://www.oculus.com/](https://www.oculus.com/) 
-    2. Log in to account:
-    ![image_0](https://user-images.githubusercontent.com/14967831/106832581-c7288f00-6646-11eb-91e0-3b74e81a58ba.png)
-    3. After logging in **select your profile again** in top right corner and select **‘Profile’**
-    ![image_1](https://user-images.githubusercontent.com/14967831/106832585-c859bc00-6646-11eb-9a3d-3a55f844ee37.png)
-    4. You will be able to see your username on the following screen:
-    ![image_2](https://user-images.githubusercontent.com/14967831/106832678-f7702d80-6646-11eb-823e-1001d6bffe01.png)
-2. Enable Oculus Quest development mode:
-    1. If you belong to RAIL, inform me (Jedrzej Orbik) that you need to join the development organization. This is required to activate debugging mode on the device. Otherwise create your own organization <https://developer.oculus.com/manage/organizations/create/> and fill in the appropriate informaiton.
-    2. Turn on the device you want to use for development.
-    3. Open the Oculus app on your phone and then go to **Settings**.
-    4. Tap the device and then go to **More Settings** > **Developer Mode**.
-    5. Turn on the **Developer Mode** toggle.
-    6. Connect your device to your computer using a USB-C cable and then wear the device.
-    7. Accept **Allow USB Debugging** and **Always allow from this computer** when prompted to on the device.  
-        ![image_3](https://user-images.githubusercontent.com/14967831/104061507-048d2e80-51f9-11eb-8327-7917f6a1ab60.png)  
-    8. (Windows only) Install the Oculus ADB Drivers
-        1. Download [the zip file containing the driver](https://developer.oculus.com/downloads/package/oculus-adb-drivers/).
-        2. Unzip the file.
-        3. Right-click on the .inf file and select **Install**.
+- `transforms`: a dict with keys `"l"` and `"r"`, each a 4x4 homogeneous pose of that controller;
+- `buttons`: a dict with the button, trigger and joystick states.
 
-## How to run the code
+Poses are OpenXR *aim* poses in the app's reference space: +Y up, +X right, -Z forward. They are not
+relative to the headset. Mapping these axes to your robot's frame is up to your own code; a fixed
+rotation matrix is enough, no per-session calibration is needed.
 
-If you intend to use the precompiled APK with the predefined behavior, where the position and the pressed buttons are transferred, please follow the steps from the [scripts folder](oculus_reader/README.md). If you plan to extend the app, please read the README from the [app folder](app/README.md).
+## Troubleshooting
 
-### Communication using the USB cable (easier to set up)
+- **`adb devices` shows `unauthorized`:** put the headset on and accept the USB debugging prompt.
+- **No data, or data stops after a restart:** the app may have crashed on a fast relaunch. Run
+  `adb shell am force-stop com.rail.oculus.teleop` and start your script again. See *Known runtime quirk* in
+  [PATCHES.md](PATCHES.md).
+- **Poses freeze when the headset is taken off:** the headset went to sleep. Keep the proximity sensor covered.
+- **After reinstalling `oculus_reader` from another source:** you get the stock app and reader back,
+  including the drift. Reinstall from this repository.
 
-1. Connect Oculus Quest to PC with USB cable. This is required to establish the connection.
-2. Run the exemplary file: `python oculus_reader/reader.py`
-3. (optionally) If ROS is installed on your machine, the current transformation can be visualized using the script [visualize_oculus_transforms.py](oculus_reader/visualize_oculus_transforms.py).
+## Rebuilding the app
 
-### Communication over the network (more portable)
+Only needed if you want to change the headset app. See *Rebuilding* in [PATCHES.md](PATCHES.md).
 
-1. Make sure that Oculus Quest is connected to the same network as the computer.
-2. Connect Oculus Quest to PC with USB cable. This is required to establish the connection.
-3. Put on the headset and allow the permission as requested.
-4. Verify that a device is visible with: `adb devices`. The expected output:  
-`List of devices attached`  
-`    ce0551e7                device`
-5. Check the IP address of the headset:  
-    `adb shell ip route`  
-    Expected output:  
-    `10.0.30.0/19 dev wlan0  proto kernel  scope link  **src **10.0.32.101`
-6. Read the IP address of the device standing after `**src`.
-7. Provide the IP address when creating OculusReader object.
-8. Run the exemplary file: `python oculus_reader/reader.py`
-9. (optionally) If ROS is installed on your machine, the current transformation can be visualized using the script [visualize_oculus_transforms.py](oculus_reader/visualize_oculus_transforms.py).
+## Licence
 
-### Stopping the app from adb
-It is possible to stop the app from adb. Use: `adb shell am force-stop com.rail.oculus.teleop`
-
-## Citation
-
-If you find this work helpful, please consider citing it using the following reference:
-```
-@misc{OrbikEbert2021OculusReader,
-  author = {Jedrzej Orbik, Frederik Ebert},
-  title = {Oculus Reader: Robotic Teleoperation Interface},
-  year = {2021},
-  url = {https://github.com/rail-berkeley/oculus_reader},
-  note = {Accessed: YYYY-MM-DD}
-}
-```
+Apache 2.0, as upstream. See [LICENSE](LICENSE).
